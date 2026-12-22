@@ -180,17 +180,38 @@ function taiTV(){var ai=P.token,o=$('dstv');goi('dsThanhVien',ai).then(function(
     o.append(d)})})}
 $('fthem').onsubmit=function(e){e.preventDefault();goi('themNguoi',P.token,$('tenm').value,$('vtm').value).then(function(k){if(k.hetPhien)return;if(!k.ok)return bao('bthem',k.loi);tuDat[$('tenm').value.replace(/\s+/g,' ').trim()]=true;$('ten').append(new Option($('tenm').value.replace(/\s+/g,' ').trim()));$('tenm').value='';$('vtm').value='';bao('bthem','Đã thêm. Gửi link để người này tự đặt mã.',true);taiTV()})};
 
-var Nghe=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,dangNoi=false,goc='';
-var DU_PHONG='Máy này chưa nói thẳng vào web được. Chạm vào ô phía trên rồi bấm nút micro trên bàn phím điện thoại.';
-function nutMic(){$('mic').setAttribute('aria-pressed',dangNoi);$('mic').textContent=dangNoi?'Đang nghe… Bấm để dừng':'Bấm để nói'}
-function dungNoi(){if(!dangNoi)return;dangNoi=false;if(rec){rec.onresult=rec.onend=rec.onerror=null;try{rec.stop()}catch(e){}rec=null}nutMic()}
-function motCau(){rec=new Nghe();rec.lang='vi-VN';rec.interimResults=true;rec.continuous=false;goc=$('viec').value.replace(/\s+$/,'');
-  rec.onresult=function(e){var t=[].map.call(e.results,function(r){return r[0].transcript}).join(' ').trim();if(!t)return;if(!goc||/[.!?]$/.test(goc))t=t.charAt(0).toUpperCase()+t.slice(1);$('viec').value=(goc?goc+' ':'')+t;bao('bghi','')};
-  rec.onerror=function(e){if(e.error==='no-speech'||e.error==='aborted')return;dungNoi();$('bmic').textContent=e.error==='network'?'Mất kết nối khi nghe. Thử lại hoặc gõ chữ.':DU_PHONG};
-  rec.onend=function(){if(dangNoi)setTimeout(function(){if(dangNoi)try{motCau()}catch(e){dungNoi()}},150)};
+var Nghe=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,dangNoi=false,daMo=false,daNghe=false,imLang=0,henMo=0,goc='';
+var DT=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1),MAC=!DT&&/Macintosh/.test(navigator.userAgent);
+var IOS=DT&&!/Android/i.test(navigator.userAgent),TRONG=(navigator.userAgent.match(/Zalo|FBAN|FBAV|FB_IAB|Messenger|Instagram|Telegram/i)||[''])[0];
+if(TRONG)TRONG=/zalo/i.test(TRONG)?'Zalo':/instagram/i.test(TRONG)?'Instagram':/telegram/i.test(TRONG)?'Telegram':'Facebook, Messenger';
+var DU_PHONG=TRONG?'Bạn đang mở trang trong '+TRONG+' nên chưa nói được. Chép link rồi mở bằng '+(IOS?'Safari':'Chrome')+'.':
+  IOS?'Trình duyệt này chưa nói được. Mở trang bằng Safari, và bật Đọc chính tả trong Cài đặt, Cài đặt chung, Bàn phím. Hoặc bấm vào ô phía trên rồi dùng micro trên bàn phím.':
+  DT?'Trình duyệt này chưa nói được. Mở trang bằng Chrome, hoặc bấm vào ô phía trên rồi dùng micro trên bàn phím.':
+  'Trình duyệt này không chuyển giọng nói thành chữ được. Mở trang bằng Chrome, hoặc gõ chữ vào ô phía trên.';
+function nhacMic(t){$('bmic').textContent=t}
+function nutMic(){$('mic').setAttribute('aria-pressed',dangNoi);$('mic').textContent=!dangNoi?'Bấm để nói':daMo?'Đang nghe… Bấm để dừng':'Đang mở micro…'}
+function dungNoi(){if(!dangNoi)return;dangNoi=daMo=false;clearTimeout(henMo);if(rec){rec.onresult=rec.onend=rec.onerror=rec.onstart=rec.onaudiostart=null;try{rec.abort()}catch(e){}rec=null}nutMic()}
+function quyenMic(){try{return navigator.permissions.query({name:'microphone'}).then(function(q){return q.state},function(){return ''})}catch(e){return Promise.resolve('')}}
+function loiMic(m){
+  if(TRONG)return nhacMic(DU_PHONG);
+  if(daNghe)return nhacMic('Đã dừng nghe. Bấm lại để nói tiếp.');
+  if(m==='network')return nhacMic('Mất kết nối khi nghe. Thử lại hoặc gõ chữ.');
+  if(m==='audio-capture')return nhacMic(DT?DU_PHONG:'Không tìm thấy micro. Kiểm tra micro trong phần cài đặt âm thanh của máy rồi bấm lại.');
+  if(m!=='not-allowed')return nhacMic(DU_PHONG+(m?' (Lỗi: '+m+')':''));
+  quyenMic().then(function(q){nhacMic(
+    q==='denied'?(DT?'Trang này đang bị chặn micro. Mở phần quyền của trang trong trình duyệt, cho phép micro rồi tải lại trang. Hoặc dùng nút micro trên bàn phím.':'Trang này đang bị chặn micro. Bấm biểu tượng bên trái địa chỉ web, bật Micrô, rồi tải lại trang.'):
+    q==='granted'?(MAC?'Máy Mac chưa cho trình duyệt dùng micro. Mở Cài đặt hệ thống, Quyền riêng tư và bảo mật, Micrô, bật trình duyệt này rồi mở lại trình duyệt.':DT?DU_PHONG:'Máy chưa cho trình duyệt dùng micro. Bật quyền micro cho trình duyệt trong phần cài đặt của máy.'):
+    'Micro chưa được cho phép. Bấm lại nút nói rồi chọn Cho phép.')})}
+function motCau(){rec=new Nghe();rec.lang='vi-VN';rec.interimResults=true;rec.continuous=IOS;goc=$('viec').value.replace(/\s+$/,'');
+  rec.onstart=rec.onaudiostart=function(){clearTimeout(henMo);if(!daMo){daMo=true;nutMic();nhacMic('Nói xong thì xem lại chữ trước khi gửi.')}};
+  rec.onresult=function(e){var t=[].map.call(e.results,function(r){return r[0].transcript}).join(' ').trim();if(!t)return;daNghe=true;if(imLang){imLang=0;nhacMic('Nói xong thì xem lại chữ trước khi gửi.')}if(!goc||/[.!?]$/.test(goc))t=t.charAt(0).toUpperCase()+t.slice(1);$('viec').value=(goc?goc+' ':'')+t;bao('bghi','')};
+  rec.onerror=function(e){if(e.error==='aborted')return;if(e.error==='no-speech'){if(++imLang>1)nhacMic('Chưa nghe thấy tiếng. Nói gần micro hơn, hoặc kiểm tra máy đang chọn đúng micro.');return}dungNoi();loiMic(e.error)};
+  rec.onend=function(){if(dangNoi)setTimeout(function(){if(dangNoi)try{motCau()}catch(e){dungNoi();loiMic('')}},150)};
   rec.start()}
-$('mic').onclick=function(){if(dangNoi)return dungNoi();if(!Nghe||(!MAY_CHU&&window.top!==window.self)){$('bmic').textContent=DU_PHONG;$('viec').focus();return}
-  dangNoi=true;$('bmic').textContent='Nói xong thì xem lại chữ trước khi gửi.';nutMic();try{motCau()}catch(e){dungNoi();$('bmic').textContent=DU_PHONG}};
+$('mic').onclick=function(){if(dangNoi)return dungNoi();if(!Nghe||TRONG||(!MAY_CHU&&window.top!==window.self)){nhacMic(DU_PHONG);$('viec').focus();return}
+  dangNoi=true;daMo=daNghe=false;imLang=0;nhacMic('');nutMic();try{motCau()}catch(e){dungNoi();loiMic('');return}
+  quyenMic().then(function(q){if(dangNoi&&!daMo&&q==='prompt')nhacMic('Trình duyệt đang hỏi quyền dùng micro. Chọn Cho phép'+(DT?'':' ở góc trên bên trái')+', rồi hãy nói.')});
+  henMo=setTimeout(function(){if(dangNoi&&!daMo&&!$('bmic').textContent)nhacMic('Micro mở lâu hơn bình thường. Tải lại trang rồi thử lại, hoặc gõ chữ.')},8000)};
 document.addEventListener('visibilitychange',function(){if(document.hidden)dungNoi()});
 window.addEventListener('pageshow',function(e){if(e.persisted)location.reload()});
 })();
